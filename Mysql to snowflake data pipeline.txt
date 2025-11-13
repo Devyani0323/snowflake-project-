@@ -1,0 +1,52 @@
+pip install mysql-connector-python pandas boto3  
+
+import mysql.connector
+import pandas as pd
+import boto3
+import io
+
+## connection with MySQL with python
+conn = mysql.connector.connect(
+    host="127.0.0.1",
+    user="root",
+    password="1234",
+    database="sakila"
+)
+
+cursor = conn.cursor()
+cursor.execute("SHOW TABLES;")
+tables = [t[0] for t in cursor.fetchall()]
+print("📋 Tables found:", tables)
+
+## connection with aws s3 bucket 
+
+s3 = boto3.client(
+    's3',
+    aws_access_key_id='xxxxxxxxxx',
+    aws_secret_access_key='xxxxxxxxxxxxxxxxxx',
+    region_name='ap-south-1'   # or your region
+)
+
+bucket_name = "23devyani" 
+
+## upload data from python to s3bucket
+
+for table in tables:
+    query = f"SELECT * FROM {table}"
+    df = pd.read_sql(query, conn)
+
+    # Save in-memory CSV (no need to store locally)
+    csv_buffer = io.StringIO() 
+    df.to_csv(csv_buffer, index=False)
+
+    # Upload to S3
+    s3.put_object(
+        Bucket='23devyani',
+        Key=f"sakila/{table}.csv",   # e.g., sakila/film.csv
+        Body=csv_buffer.getvalue()
+    )
+    print(f"✅ Uploaded {table}.csv to S3 bucket 23devyani")
+
+conn.close()
+print("\n🎉 All sakila tables uploaded to S3 successfully!") 
+
